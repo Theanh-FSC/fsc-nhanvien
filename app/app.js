@@ -5,7 +5,7 @@
 let API_URL = 'https://script.google.com/macros/s/AKfycbxgsgJUvlavwvEQot0pnZDU5pAaT1A3o5zeLjoP7hiPdLCadAQ99X2HmldTpwvEWAgG/exec';
 // Máy chủ web fscco.vn (20/11/2026): config.json "webUrl" + "webCodes" (danh sách Mã NV dùng thử, hoặc "*" = tất cả).
 let WEB_URL = '', WEB_CODES = [];
-const VERSION = '2.1';
+const VERSION = '2.2';
 const NATIVE = window.FSCNative || null;
 const VI_TRI_CU_MS = 60000;
 
@@ -55,7 +55,9 @@ const P = {
   phone: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM20 17v5H6.5"/>',
   sigtap: '<path d="M9 11V5a2 2 0 0 1 4 0v5M13 10V8a2 2 0 0 1 4 0v3M17 11a2 2 0 0 1 4 0v3a8 8 0 0 1-8 8h-1a7 7 0 0 1-6-3.4L3.3 15a1.9 1.9 0 0 1 3.2-2L9 16"/>',
-  box: '<path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/>'
+  box: '<path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/>',
+  task: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8.5l1.5 1.5L12.5 7M8 14.5l1.5 1.5 3-3M15 9h2M15 15h2"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>'
 };
 const I = (n, cls) => `<svg class="i ${cls || ''}" viewBox="0 0 24 24">${P[n] || ''}</svg>`;
 
@@ -294,17 +296,34 @@ function saveProfile(p) {
     store.set('fsc_app_ql', p.quanLy ? '1' : '');
     if (truoc !== laQL()) { dungNav(); if (laQL()) taiMgrOt(); }
   }
+  if (p.quyen != null) datQuyen(p.quyen);
 }
-function dangXuat(msg) { store.set('fsc_app_token', ''); store.set('fsc_app_ql', ''); me = null; st.ok = false; mgr.ot = null; mgr.pres = null; clearInterval(presTimer); showLogin(msg); }
+// Quyền chức năng do admin phân trên web fscco.vn: profile.quyen = ["CONG_VIEC", "GIAO_VIEC", ...]
+function datQuyen(q) {
+  const ds = (Array.isArray(q) ? q : String(q || '').split(/[\s,;]+/)).map(x => String(x).trim().toUpperCase());
+  const truoc = coCV() + '|' + coGiao();
+  store.set('fsc_app_cv', ds.indexOf('CONG_VIEC') >= 0 || ds.indexOf('GIAO_VIEC') >= 0 ? '1' : '');
+  store.set('fsc_app_giao', ds.indexOf('GIAO_VIEC') >= 0 ? '1' : '');
+  if (truoc !== coCV() + '|' + coGiao()) {
+    if (!coCV()) { cv.d = null; if (tab === 'cv') { tab = 'scan'; store.set('fsc_app_tab', 'scan'); } }
+    dungNav();
+    if (coCV()) taiCv(); else if (!$('nav').hidden) render();
+  }
+}
+function dangXuat(msg) { store.set('fsc_app_token', ''); store.set('fsc_app_ql', ''); store.set('fsc_app_cv', ''); store.set('fsc_app_giao', ''); cv.d = null; me = null; st.ok = false; mgr.ot = null; mgr.pres = null; clearInterval(presTimer); showLogin(msg); }
 function authFail(e) { if (e.code === 'auth' || e.code === 'device') { dangXuat(e.message); return true; } return false; }
 
 /* ---------------- Khung chính ---------------- */
 // Thanh tab: quản lý có thêm tab "Quản lý" (Duyệt tăng ca, Có mặt tại kho).
 function dungNav() {
   if ($('nav').hidden) return;
-  TABS = laQL() ? TABS_NV.slice(0, 4).concat([TAB_QL], TABS_NV.slice(4)) : TABS_NV;
-  $('nav').innerHTML = `<div class="wrap">${TABS.map(t => `<button data-tab="${t[0]}">${I(t[1])}<span>${t[2]}</span>${t[0] === 'ql' && soOtCho() ? `<b class="nbadge">${soOtCho()}</b>` : ''}</button>`).join('')}</div>`;
-  $('nav').classList.toggle('six', TABS.length > 5);
+  const them = [];
+  if (laQL()) them.push(TAB_QL);
+  if (coCV()) them.push(TAB_CV);   // Công việc: chỉ tài khoản được admin phân quyền
+  TABS = TABS_NV.slice(0, 4).concat(them, TABS_NV.slice(4));
+  $('nav').innerHTML = `<div class="wrap">${TABS.map(t => `<button data-tab="${t[0]}">${I(t[1])}<span>${t[2]}</span>${soBadge(t[0]) ? `<b class="nbadge">${soBadge(t[0])}</b>` : ''}</button>`).join('')}</div>`;
+  $('nav').classList.toggle('six', TABS.length === 6);
+  $('nav').classList.toggle('seven', TABS.length > 6);
   $('nav').querySelectorAll('button').forEach(b => { b.onclick = () => chonTab(b.dataset.tab); b.classList.toggle('on', b.dataset.tab === tab); });
 }
 
@@ -313,6 +332,7 @@ function showMain() {
   $('nav').hidden = false;
   dungNav();
   if (laQL()) taiMgrOt();
+  if (coCV()) taiCv();
   chonTab(tab);
   startGps();
   clearInterval(clockTimer);
@@ -326,6 +346,7 @@ function chonTab(t) {
   tab = t; store.set('fsc_app_tab', t);
   $('nav').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   if (t === 'ql') { taiMgrOt(); if (mgr.seg === 'pres') taiMgrPres(); }
+  if (t === 'cv') taiCv();
   render();
   window.scrollTo(0, 0);
 }
@@ -344,16 +365,17 @@ function render() {
   let body = '';
   if (tab === 'scan') body = scanHtml();
   else if (tab === 'ql') body = qlHtml();
+  else if (tab === 'cv') body = cvHtml();
   else if (!me) body = meErr ? `<div class="card"><div class="red">${esc(meErr)}</div><button class="btn pri" id="bRetry">THỬ LẠI</button></div>` : '<div class="card muted">Đang tải dữ liệu…</div>';
   else body = tab === 'bc' ? bcHtml() : tab === 'nghi' ? nghiHtml() : tab === 'ot' ? otHtml() : meHtml();
   if (tab === 'me' && !me) body = meHtml();
   $('app').innerHTML = hdrHtml() + `<div class="page wrap">${body}</div>`;
   $('bBell').onclick = showThongBao;
-  const nb = document.querySelector('#nav button[data-tab=ql]');
-  if (nb) { const c = soOtCho(), el = nb.querySelector('.nbadge'); if (c && !el) nb.insertAdjacentHTML('beforeend', `<b class="nbadge">${c}</b>`); else if (el) { if (c) el.textContent = c; else el.remove(); } }
+  capNhatBadge();
   if ($('bRetry')) $('bRetry').onclick = () => taiMe(null);
   if (tab === 'scan') bindScan();
   else if (tab === 'ql') bindQl();
+  else if (tab === 'cv') bindCv();
   else if (me || tab === 'me') ({ bc: bindBc, nghi: bindNghi, ot: bindOt, me: bindMe }[tab] || (() => {}))();
 }
 
@@ -1121,6 +1143,260 @@ function bindQl() {
   if (mgr.seg === 'pres') presTimer = setInterval(() => { if (tab === 'ql' && mgr.seg === 'pres' && !$('modal').innerHTML) taiMgrPres(); else clearInterval(presTimer); }, 60000);
 }
 
+/* ======================= TAB CÔNG VIỆC ======================= */
+// Giao việc cá nhân / nhóm, theo dõi tiến độ dự án, nhắc hạn qua App · Email · Zalo.
+// Chỉ hiện khi admin phân quyền trên web fscco.vn (profile.quyen có CONG_VIEC; GIAO_VIEC = được giao việc cho người khác).
+// Máy chủ kiểm tra lại quyền ở mọi thao tác và gửi Email/Zalo; app chỉ hiển thị. Đặc tả: docs/CONG-VIEC-API.md
+const TAB_CV = ['cv', 'task', 'Công việc'];
+function coCV() { return store.get('fsc_app_cv') === '1'; }
+function coGiao() { return store.get('fsc_app_giao') === '1'; }
+const TT_CV = [['CAN_LAM', 'Cần làm', 'gray'], ['DANG_LAM', 'Đang làm', 'blue'], ['CHO_DUYET', 'Chờ duyệt', 'amber'], ['HOAN_THANH', 'Hoàn thành', '']];
+const UT_CV = [['CAO', 'Cao', 'red'], ['TB', 'Trung bình', 'amber'], ['THAP', 'Thấp', 'gray']];
+const KENH_CV = [['APP', 'Trong app'], ['EMAIL', 'Email'], ['ZALO', 'Zalo']];
+let cv = { seg: 'toi', loc: 'mo', da: '', d: null, err: '', tai: false };
+
+async function taiCv(baoLoi) {
+  if (cv.tai) return;
+  cv.tai = true;
+  try {
+    const r = await api('tasks');
+    cv.d = { viec: r.viec || [], duAn: r.duAn || [], nguoi: r.nguoi || [], nhom: r.nhom || [] }; cv.err = '';
+    if (r.quyen) datQuyen(r.quyen);
+  } catch (e) {
+    cv.tai = false;
+    if (authFail(e)) return;
+    if (e.code === 'role') { datQuyen([]); toast('Tài khoản chưa được cấp quyền Công việc.'); return; }
+    cv.err = /Không rõ thao tác/.test(e.message) ? 'Máy chủ chưa cập nhật chức năng Công việc. Báo quản trị triển khai bản mới trên web FSC.' : e.message;
+    if (baoLoi) toast(cv.err);
+  }
+  cv.tai = false;
+  if (tab === 'cv' && !$('modal').innerHTML) render(); else capNhatBadge();
+}
+// Gọi máy chủ cho một thao tác công việc; máy chủ trả lại danh sách việc mới nhất.
+async function cvGoi(action, body, ok) {
+  try {
+    const r = await api(action, body);
+    if (r.viec && cv.d) cv.d.viec = r.viec;
+    if (ok) toast(ok);
+    return r;
+  } catch (e) {
+    if (authFail(e)) return null;
+    if (e.code === 'role') { closeSheet(); datQuyen([]); dialog('Không có quyền', e.message); return null; }
+    dialog('Chưa thực hiện được', /Không rõ thao tác/.test(e.message) ? 'Máy chủ chưa cập nhật chức năng Công việc.' : e.message);
+    return null;
+  }
+}
+
+const cvTim = id => (cv.d ? cv.d.viec : []).find(v => String(v.id) === String(id));
+const cvTT = k => TT_CV.find(x => x[0] === k) || TT_CV[0];
+const cvUT = k => UT_CV.find(x => x[0] === k) || UT_CV[1];
+const cvXong = v => v.trangThai === 'HOAN_THANH';
+const cvCuaToi = v => v.cuaToi != null ? !!v.cuaToi : (v.loaiGiao === 'NHOM' ? v.giaoCho === store.get('fsc_app_team') : v.giaoCho === store.get('fsc_app_code'));
+const cvToiGiao = v => v.toiGiao != null ? !!v.toiGiao : v.nguoiGiao === store.get('fsc_app_code');
+function cvConLai(v) { return v.han ? Math.round((parseIso(v.han) - parseIso(todayIso())) / 86400000) : null; }
+function cvTienDo(v) {
+  if (cvXong(v)) return 100;
+  const c = v.viecCon || [];
+  if (c.length) return Math.round(c.filter(x => x.xong).length / c.length * 100);
+  return { DANG_LAM: 40, CHO_DUYET: 80 }[v.trangThai] || 0;
+}
+function cvHan(v) {
+  if (cvXong(v)) return `<span class="chip">${I('check', 's')} Xong</span>`;
+  const d = cvConLai(v);
+  if (d == null) return '<span class="chip gray">Không hạn</span>';
+  if (d < 0) return `<span class="chip red">Quá hạn ${-d} ngày</span>`;
+  if (d === 0) return '<span class="chip amber">Hạn hôm nay</span>';
+  return `<span class="chip line">${d === 1 ? 'Hạn ngày mai' : 'Hạn ' + dm(v.han)}</span>`;
+}
+function cvCanChu() { return cv.d ? cv.d.viec.filter(v => cvCuaToi(v) && !cvXong(v) && cvConLai(v) != null && cvConLai(v) <= 0).length : 0; }
+function soBadge(t) { return t === 'ql' ? soOtCho() : t === 'cv' ? cvCanChu() : 0; }
+function capNhatBadge() {
+  document.querySelectorAll('#nav button[data-tab]').forEach(nb => {
+    const c = soBadge(nb.dataset.tab), el = nb.querySelector('.nbadge');
+    if (c && !el) nb.insertAdjacentHTML('beforeend', `<b class="nbadge">${c}</b>`); else if (el) { if (c) el.textContent = c; else el.remove(); }
+  });
+}
+
+function cvCardHtml(v) {
+  const tt = cvTT(v.trangThai), ut = cvUT(v.uuTien), pc = cvTienDo(v), c = v.viecCon || [];
+  const ai = cv.seg === 'giao' ? 'Giao cho ' + (v.loaiGiao === 'NHOM' ? 'nhóm ' : '') + (v.giaoChoTen || v.giaoCho || '') : 'Giao bởi ' + (v.nguoiGiaoTen || v.nguoiGiao || '');
+  return `<button class="req cvi" data-cv="${esc(v.id)}"><div class="row" style="align-items:flex-start"><span class="sp b cvt">${esc(v.tieuDe)}</span><span class="chip ${tt[2]}">${tt[1]}</span></div>
+    <div class="small muted" style="margin-top:3px">${esc([v.duAnTen || v.duAn, ai].filter(Boolean).join(' • '))}</div>
+    <div class="bar" style="margin:9px 0 8px"><i style="width:${pc}%"></i></div>
+    <div class="row small"><span class="chip ${ut[2]}">${ut[1]}</span>${c.length ? `<span class="muted">${c.filter(x => x.xong).length}/${c.length} việc con</span>` : ''}${(v.binhLuan || []).length ? `<span class="muted">${I('msg', 's')} ${v.binhLuan.length}</span>` : ''}<span class="sp"></span>${cvHan(v)}</div></button>`;
+}
+
+function cvHtml() {
+  const tieuDe = `<div class="row" style="margin:2px 4px 12px"><div class="tile dark" style="border-radius:12px">${I('task')}</div><div class="sp"><h2 class="t">Công việc</h2><div class="small muted">${esc(store.get('fsc_app_name'))} • ${coGiao() ? 'Quyền giao việc' : 'Nhận và cập nhật việc'}</div></div>
+    <button class="lnk" id="bCvReload" aria-label="Tải lại">${I('refresh', 's')}</button></div>`;
+  if (cv.err && !cv.d) return tieuDe + `<div class="card red">${esc(cv.err)}</div><button class="btn pri" id="bCvRetry">THỬ LẠI</button>`;
+  if (!cv.d) return tieuDe + '<div class="card muted">Đang tải công việc…</div>';
+  const all = cv.d.viec, cuaToi = all.filter(cvCuaToi), toiGiao = all.filter(cvToiGiao);
+  if (cv.seg === 'giao' && !coGiao() && !toiGiao.length) cv.seg = 'toi';
+  const coSegGiao = coGiao() || toiGiao.length > 0;
+  const seg = `<div class="seg"><button data-cs="toi" class="${cv.seg === 'toi' ? 'on' : ''}">Việc của tôi <span class="chip">${cuaToi.filter(v => !cvXong(v)).length}</span></button>
+    ${coSegGiao ? `<button data-cs="giao" class="${cv.seg === 'giao' ? 'on' : ''}">Tôi giao <span class="chip">${toiGiao.filter(v => !cvXong(v)).length}</span></button>` : ''}
+    <button data-cs="da" class="${cv.seg === 'da' ? 'on' : ''}">Dự án</button></div>`;
+  const nut = `<button class="btn pri" id="bCvAdd" style="margin:0 0 14px">${I('plus', 's')} ${coGiao() ? 'Giao việc mới' : 'Thêm việc của tôi'}</button>`;
+  if (cv.seg === 'da') return tieuDe + seg + cvDuAnHtml();
+  let ds = cv.seg === 'giao' ? toiGiao : cuaToi;
+  const mo = ds.filter(v => !cvXong(v)), qh = mo.filter(v => cvConLai(v) != null && cvConLai(v) < 0).length, hn = mo.filter(v => cvConLai(v) === 0).length;
+  const daTen = cv.da === '-' ? 'Việc lẻ' : cv.da ? ((cv.d.duAn.find(p => String(p.id) === String(cv.da)) || {}).ten || cv.da) : '';
+  if (cv.da) ds = ds.filter(v => cv.da === '-' ? !v.duAn : String(v.duAn) === String(cv.da));
+  const dem = k => ds.filter(v => k === 'mo' ? !cvXong(v) : v.trangThai === k).length;
+  ds = ds.filter(v => cv.loc === 'mo' ? !cvXong(v) : v.trangThai === cv.loc)
+    .sort((a, b) => (cvXong(a) - cvXong(b)) || String(a.han || '9999').localeCompare(String(b.han || '9999')) || UT_CV.findIndex(x => x[0] === a.uuTien) - UT_CV.findIndex(x => x[0] === b.uuTien));
+  return tieuDe + seg + `<div class="card"><div class="stats3">
+      <div class="st dark"><div class="k" style="text-transform:none;letter-spacing:0">Đang mở</div><div class="v">${mo.length} <small>việc</small></div><div class="s">${cv.seg === 'giao' ? 'đã giao' : 'của tôi / nhóm'}</div></div>
+      <div class="st"><div class="k" style="text-transform:none;letter-spacing:0">Quá hạn</div><div class="v ${qh ? 'red' : ''}">${qh}</div><div class="s">cần xử lý</div></div>
+      <div class="st"><div class="k" style="text-transform:none;letter-spacing:0">Hạn hôm nay</div><div class="v ${hn ? 'amber' : ''}">${hn}</div><div class="s">${dmy(todayIso())}</div></div></div></div>
+    ${nut}
+    ${cv.da ? `<div class="row" style="margin:0 2px 10px"><span class="chip dark">${esc(daTen)}</span><button class="lnk" id="bCvBoDa">Bỏ lọc dự án</button></div>` : ''}
+    <div class="pills" style="margin:0 0 10px">${[['mo', 'Đang mở']].concat(TT_CV).map(t => `<button data-cl="${t[0]}" class="${cv.loc === t[0] ? 'on' : ''}">${t[1]} (${dem(t[0])})</button>`).join('')}</div>
+    ${ds.length ? ds.map(cvCardHtml).join('') : `<div class="card muted small">${cv.seg === 'giao' ? 'Chưa có việc bạn giao ở mục này.' : 'Không có việc ở mục này.'}</div>`}`;
+}
+
+function cvDuAnHtml() {
+  const da = cv.d.duAn.slice();
+  if (cv.d.viec.some(v => !v.duAn)) da.push({ id: '-', ten: 'Việc lẻ (không thuộc dự án)' });
+  if (!da.length) return '<div class="card muted small">Chưa có dự án. Admin tạo dự án trên web FSC.</div>';
+  return da.map(p => {
+    const vs = cv.d.viec.filter(v => p.id === '-' ? !v.duAn : String(v.duAn || '') === String(p.id)), xong = vs.filter(cvXong).length;
+    const qh = vs.filter(v => !cvXong(v) && cvConLai(v) != null && cvConLai(v) < 0).length;
+    const pc = vs.length ? Math.round(vs.reduce((s, v) => s + cvTienDo(v), 0) / vs.length) : 0;
+    return `<button class="card cvi" data-da="${esc(p.id)}" style="border:0"><div class="row"><span class="sp b cvt" style="font-size:16px">${esc(p.ten)}</span><b class="green" style="font-size:20px">${pc}%</b></div>
+      <div class="small muted" style="margin-top:2px">${esc([p.phuTrachTen ? 'Phụ trách: ' + p.phuTrachTen : '', p.ketThuc ? 'Kết thúc ' + dmy(p.ketThuc) : ''].filter(Boolean).join(' • ') || ' ')}</div>
+      <div class="bar" style="margin:10px 0 8px"><i style="width:${pc}%"></i></div>
+      <div class="row small" style="flex-wrap:wrap;gap:6px"><span class="chip line">${vs.length} việc</span><span class="chip">${xong} hoàn thành</span>${qh ? `<span class="chip red">${qh} quá hạn</span>` : ''}<span class="sp"></span>${I('right', 's')}</div></button>`;
+  }).join('');
+}
+
+function bindCv() {
+  if ($('bCvReload')) $('bCvReload').onclick = () => { taiCv(true); toast('Đang tải lại…'); };
+  if ($('bCvRetry')) $('bCvRetry').onclick = () => taiCv(true);
+  if ($('bCvAdd')) $('bCvAdd').onclick = () => cvForm(null);
+  if ($('bCvBoDa')) $('bCvBoDa').onclick = () => { cv.da = ''; render(); };
+  document.querySelectorAll('[data-cs]').forEach(b => b.onclick = () => { cv.seg = b.dataset.cs; render(); });
+  document.querySelectorAll('[data-cl]').forEach(b => b.onclick = () => { cv.loc = b.dataset.cl; render(); });
+  document.querySelectorAll('[data-da]').forEach(b => b.onclick = () => { cv.da = b.dataset.da; cv.seg = coGiao() ? 'giao' : 'toi'; cv.loc = 'mo'; render(); window.scrollTo(0, 0); });
+  document.querySelectorAll('[data-cv]').forEach(b => b.onclick = () => cvChiTiet(b.dataset.cv));
+}
+
+// Chi tiết: đổi trạng thái, đánh dấu việc con, trao đổi; người giao được sửa, nhắc, xóa.
+function cvChiTiet(id) {
+  const v = cvTim(id); if (!v) { closeSheet(); return; }
+  const ut = cvUT(v.uuTien), c = v.viecCon || [], bl = v.binhLuan || [], laNguoiGiao = cvToiGiao(v);
+  const dong = (k, val) => val ? `<div class="li" style="padding:8px 0"><span class="sp muted small">${k}</span><b class="small" style="text-align:right;white-space:normal">${val}</b></div>` : '';
+  sheet(`<div class="row" style="align-items:flex-start"><h3 class="t sp" style="margin:0">${esc(v.tieuDe)}</h3><button class="lnk" id="cvX">Đóng</button></div>
+    <div class="row" style="gap:6px;margin:8px 0 4px;flex-wrap:wrap"><span class="chip ${ut[2]}">Ưu tiên ${ut[1].toLowerCase()}</span>${cvHan(v)}</div>
+    ${v.moTa ? `<p class="small">${esc(v.moTa)}</p>` : ''}
+    <div>${dong('Dự án', esc(v.duAnTen || v.duAn || ''))}${dong('Giao cho', esc((v.loaiGiao === 'NHOM' ? 'Nhóm ' : '') + (v.giaoChoTen || v.giaoCho || '')))}${dong('Người giao', esc(v.nguoiGiaoTen || v.nguoiGiao || ''))}
+      ${dong('Hạn hoàn thành', v.han ? dmy(v.han) + ' (' + thuD(v.han) + ')' : '')}${dong('Nhắc việc', esc((v.nhacTruoc ? 'Trước ' + v.nhacTruoc + ' ngày' : 'Đúng ngày hạn') + ' • ' + (v.kenh || ['APP']).map(k => (KENH_CV.find(x => x[0] === k) || [k, k])[1]).join(', ')))}</div>
+    <div class="fl">Trạng thái <span class="small muted">Tiến độ ${cvTienDo(v)}%</span></div>
+    <div class="opts">${TT_CV.map(t => `<button class="opt ${v.trangThai === t[0] ? 'on' : ''}" data-tt="${t[0]}"><div class="a">${t[1]}</div><span class="ck"></span></button>`).join('')}</div>
+    ${c.length ? `<div class="fl">Việc con</div>${c.map((x, i) => `<button class="li cvcon" data-vc="${i}"><span class="cvck ${x.xong ? 'on' : ''}">${x.xong ? I('check', 's') : ''}</span><span class="sp ${x.xong ? 'muted' : ''}" style="${x.xong ? 'text-decoration:line-through' : ''}">${esc(x.t)}</span></button>`).join('')}` : ''}
+    <div class="fl">Trao đổi</div>
+    ${bl.length ? bl.map(b => `<div class="req" style="margin-bottom:6px"><div class="row small"><b class="sp">${esc(b.ten)}</b><span class="xs muted">${esc(b.luc)}</span></div><div class="small" style="margin-top:3px;white-space:pre-line">${esc(b.nd)}</div></div>`).join('') : '<div class="small muted">Chưa có trao đổi.</div>'}
+    <div class="fld" style="margin-top:8px"><textarea id="cvBl" rows="2" maxlength="500" placeholder="Viết cập nhật, khó khăn, đề xuất…"></textarea></div>
+    <button class="btn line" id="cvGuiBl" style="margin-top:8px">${I('send', 's')} Gửi trao đổi</button>
+    ${laNguoiGiao ? `<div class="acts"><button id="cvSua">Sửa</button><button id="cvNhac">Nhắc ngay</button><button id="cvXoa" style="color:var(--red)">Xóa</button></div>` : ''}`, () => {
+    $('cvX').onclick = closeSheet;
+    document.querySelectorAll('[data-tt]').forEach(b => b.onclick = async () => {
+      if (b.dataset.tt === v.trangThai) return;
+      b.disabled = true;
+      if (await cvGoi('taskUpdate', { id: v.id, trangThai: b.dataset.tt }, 'Đã cập nhật: ' + cvTT(b.dataset.tt)[1])) cvChiTiet(v.id); else b.disabled = false;
+    });
+    document.querySelectorAll('[data-vc]').forEach(b => b.onclick = async () => {
+      const ds = c.map((x, i) => ({ t: x.t, xong: i === +b.dataset.vc ? !x.xong : !!x.xong }));
+      b.disabled = true;
+      if (await cvGoi('taskUpdate', { id: v.id, viecCon: ds })) cvChiTiet(v.id); else b.disabled = false;
+    });
+    $('cvGuiBl').onclick = async () => {
+      const nd = $('cvBl').value.trim(); if (!nd) { $('cvBl').focus(); return; }
+      $('cvGuiBl').disabled = true;
+      if (await cvGoi('taskComment', { id: v.id, noiDung: nd }, 'Đã gửi trao đổi.')) cvChiTiet(v.id); else $('cvGuiBl').disabled = false;
+    };
+    if ($('cvSua')) $('cvSua').onclick = () => cvForm(v);
+    if ($('cvNhac')) $('cvNhac').onclick = async () => {
+      $('cvNhac').disabled = true;
+      const r = await cvGoi('taskRemind', { id: v.id });
+      if ($('cvNhac')) $('cvNhac').disabled = false;
+      if (r) toast(r.soNguoi ? `Đã gửi nhắc cho ${r.soNguoi} người.` : 'Đã gửi nhắc việc.');
+    };
+    if ($('cvXoa')) $('cvXoa').onclick = async () => {
+      closeSheet();
+      if (!await dialog('Xóa công việc', `Xóa "${v.tieuDe}"? Người được giao sẽ không còn thấy việc này.`, 'Xóa', 'Hủy')) { cvChiTiet(v.id); return; }
+      if (await cvGoi('taskDelete', { id: v.id }, 'Đã xóa công việc.')) render();
+    };
+  });
+}
+
+// Tạo / sửa việc. Không có quyền GIAO_VIEC thì việc mới giao cho chính mình.
+function cvForm(v0) {
+  const moi = !v0;
+  const f = v0 ? JSON.parse(JSON.stringify(v0)) : { tieuDe: '', moTa: '', duAn: cv.da === '-' ? '' : cv.da || '', loaiGiao: 'NV', giaoCho: store.get('fsc_app_code'), uuTien: 'TB', han: addDays(todayIso(), 3), nhacTruoc: 1, kenh: ['APP', 'ZALO'], viecCon: [] };
+  f.kenh = Array.isArray(f.kenh) && f.kenh.length ? f.kenh : ['APP']; f.viecCon = f.viecCon || [];
+  if (!coGiao()) { f.loaiGiao = 'NV'; f.giaoCho = f.giaoCho || store.get('fsc_app_code'); }
+  const nguoi = cv.d ? cv.d.nguoi : [], nhom = cv.d ? cv.d.nhom : [], duAn = cv.d ? cv.d.duAn : [];
+  const opts = (arr, val) => arr.map(x => `<option value="${esc(x[0])}"${String(x[0]) === String(val) ? ' selected' : ''}>${esc(x[1])}</option>`).join('');
+  const giaoOpts = () => f.loaiGiao === 'NHOM' ? opts(nhom.map(n => [n.ma, n.ten]), f.giaoCho) : opts(nguoi.map(n => [n.code, n.name + ' · ' + n.code + (n.team ? ' · ' + n.team : '')]), f.giaoCho);
+  const ve = () => {
+    sheet(`<h3 class="t">${moi ? (coGiao() ? 'Giao việc mới' : 'Thêm việc của tôi') : 'Sửa công việc'}</h3>
+      <div class="fl">Tên công việc <span class="rq">*</span></div><div class="fld"><input id="fTd" maxlength="150" value="${esc(f.tieuDe)}" placeholder="Ví dụ: Kiểm kê tồn kho cuối kỳ"></div>
+      <div class="fl">Mô tả</div><div class="fld"><textarea id="fMt" rows="2" maxlength="1000" placeholder="Yêu cầu, kết quả cần đạt">${esc(f.moTa)}</textarea></div>
+      <div class="fl">Dự án</div><div class="fld"><select id="fDa"><option value="">Việc lẻ (không thuộc dự án)</option>${opts(duAn.map(p => [p.id, p.ten]), f.duAn)}</select></div>
+      ${coGiao() ? `<div class="fl">Giao cho</div><div class="opts"><button class="opt ${f.loaiGiao !== 'NHOM' ? 'on' : ''}" data-lg="NV"><div class="a">Cá nhân</div><span class="ck"></span></button><button class="opt ${f.loaiGiao === 'NHOM' ? 'on' : ''}" data-lg="NHOM"><div class="a">Cả nhóm</div><span class="ck"></span></button></div>
+        <div class="fld" style="margin-top:8px"><select id="fGc">${giaoOpts()}</select></div>` : ''}
+      <div class="fl">Mức ưu tiên</div><div class="opts" style="grid-template-columns:1fr 1fr 1fr">${UT_CV.map(u => `<button class="opt ${f.uuTien === u[0] ? 'on' : ''}" data-ut="${u[0]}"><div class="a">${u[1]}</div></button>`).join('')}</div>
+      <div class="grid2" style="margin-top:14px"><div class="fld"><div class="k">Hạn hoàn thành</div><input id="fHan" type="date" value="${esc(f.han)}"></div>
+        <div class="fld"><div class="k">Nhắc trước hạn</div><select id="fNt">${opts([[0, 'Đúng ngày'], [1, '1 ngày'], [2, '2 ngày'], [3, '3 ngày'], [5, '5 ngày']], f.nhacTruoc || 0)}</select></div></div>
+      <div class="fl">Kênh thông báo</div><div class="opts" style="grid-template-columns:1fr 1fr 1fr">${KENH_CV.map(k => `<button class="opt ${(f.kenh || []).indexOf(k[0]) >= 0 ? 'on' : ''}" data-kn="${k[0]}"><div class="a">${k[1]}</div></button>`).join('')}</div>
+      <div class="fl">Việc con <span class="small muted">mỗi dòng một việc</span></div><div class="fld"><textarea id="fVc" rows="3" placeholder="Đối chiếu số liệu&#10;Lập biên bản&#10;Gửi xác nhận">${esc((f.viecCon || []).map(x => x.t).join('\n'))}</textarea></div>
+      <div class="err" id="fErr"></div>
+      <div class="acts"><button id="fNo">Hủy</button><button class="pri" id="fOk">${moi ? (coGiao() ? 'Giao việc' : 'Lưu') : 'Lưu thay đổi'}</button></div>
+      <div class="xs muted" style="margin-top:10px">Email / Zalo do máy chủ FSC gửi tới người nhận theo thông tin trong hồ sơ nhân sự.</div>`, () => {
+      const doc = () => { f.tieuDe = $('fTd').value; f.moTa = $('fMt').value; f.duAn = $('fDa').value; f.han = $('fHan').value; f.nhacTruoc = +$('fNt').value; if ($('fGc')) f.giaoCho = $('fGc').value;
+        const cu = f.viecCon || [];
+        f.viecCon = $('fVc').value.split('\n').map(s => s.trim()).filter(Boolean).map(t => ({ t, xong: !!(cu.find(x => x.t === t) || {}).xong })); };
+      document.querySelectorAll('[data-lg]').forEach(b => b.onclick = () => { doc(); if (f.loaiGiao === b.dataset.lg) return; f.loaiGiao = b.dataset.lg; f.giaoCho = f.loaiGiao === 'NHOM' ? (nhom[0] || {}).ma || '' : store.get('fsc_app_code'); ve(); });
+      document.querySelectorAll('[data-ut]').forEach(b => b.onclick = () => { doc(); f.uuTien = b.dataset.ut; ve(); });
+      document.querySelectorAll('[data-kn]').forEach(b => b.onclick = () => { doc(); const k = b.dataset.kn, i = f.kenh.indexOf(k); if (i >= 0) f.kenh.splice(i, 1); else f.kenh.push(k); ve(); });
+      $('fNo').onclick = () => { if (moi) closeSheet(); else cvChiTiet(v0.id); };
+      $('fOk').onclick = async () => {
+        doc();
+        if (!f.tieuDe.trim()) { $('fErr').textContent = 'Nhập tên công việc.'; $('fTd').focus(); return; }
+        if (!f.giaoCho) { $('fErr').textContent = 'Chọn người hoặc nhóm nhận việc.'; return; }
+        if (!f.han) { $('fErr').textContent = 'Chọn hạn hoàn thành.'; return; }
+        if (!f.kenh.length) f.kenh = ['APP'];
+        $('fOk').disabled = true;
+        const body = { id: moi ? '' : v0.id, tieuDe: f.tieuDe.trim(), moTa: f.moTa.trim(), duAn: f.duAn, loaiGiao: f.loaiGiao, giaoCho: f.giaoCho, uuTien: f.uuTien, han: f.han, nhacTruoc: f.nhacTruoc, kenh: f.kenh, viecCon: f.viecCon };
+        const r = await cvGoi('taskSave', { viec: body }, moi ? (coGiao() ? 'Đã giao việc, người nhận sẽ được thông báo.' : 'Đã thêm việc.') : 'Đã lưu thay đổi.');
+        if (!r) { if ($('fOk')) $('fOk').disabled = false; return; }
+        closeSheet(); render();
+      };
+    });
+  };
+  ve();
+}
+
+// Thông báo chuông: việc mới được giao, quá hạn, đến hạn, có trao đổi mới.
+function dsThongBaoCv() {
+  if (!coCV() || !cv.d) return [];
+  const out = [], hn = todayIso(), toi = store.get('fsc_app_name');
+  cv.d.viec.forEach(v => {
+    if (cvCuaToi(v) && !cvXong(v)) {
+      const d = cvConLai(v);
+      if (!cvToiGiao(v)) out.push({ k: 'cvn|' + v.id, t: `Bạn được giao: ${v.tieuDe}${v.han ? ' (hạn ' + dm(v.han) + ')' : ''}`, ic: 'task', tab: 'cv' });
+      if (d != null && d < 0) out.push({ k: 'cvq|' + v.id + '|' + hn, t: `Quá hạn ${-d} ngày: ${v.tieuDe}`, ic: 'task', tab: 'cv' });
+      else if (d != null && d <= (+v.nhacTruoc || 0)) out.push({ k: 'cvh|' + v.id + '|' + hn, t: `${d === 0 ? 'Đến hạn hôm nay' : 'Còn ' + d + ' ngày'}: ${v.tieuDe}`, ic: 'task', tab: 'cv' });
+    }
+    const bl = (v.binhLuan || []), cuoi = bl[bl.length - 1];
+    if ((cvCuaToi(v) || cvToiGiao(v)) && cuoi && cuoi.ten !== toi) out.push({ k: 'cvc|' + v.id + '|' + bl.length, t: `${cuoi.ten} trao đổi về "${v.tieuDe}": ${String(cuoi.nd).slice(0, 60)}`, ic: 'msg', tab: 'cv' });
+    if (cvToiGiao(v) && v.trangThai === 'CHO_DUYET') out.push({ k: 'cvd|' + v.id + '|' + (v.capNhatLuc || ''), t: `Chờ bạn duyệt: ${v.tieuDe}`, ic: 'task', tab: 'cv' });
+  });
+  return out;
+}
+
 /* ======================= TAB CÁ NHÂN ======================= */
 function meHtml() {
   const join = (me && me.profile && me.profile.joinDate) || store.get('fsc_app_join');
@@ -1151,6 +1427,7 @@ function bindMe() {
     <b>Bảng công:</b> xem phiếu lương, ngày công từng ngày, sản lượng; chọn kỳ bằng nút ◀ ▶.<br>
     <b>Nghỉ phép:</b> chọn loại, ngày, cả ngày hoặc nửa ngày, gửi đơn. Hủy được khi ngày nghỉ chưa qua.<br>
     <b>Tăng ca:</b> đăng ký giờ làm thêm, chờ quản lý duyệt.<br>
+    ${coCV() ? '<b>Công việc:</b> xem việc giao cho bạn hoặc nhóm, đổi trạng thái, đánh dấu việc con, trao đổi với người giao.' + (coGiao() ? ' Bạn được giao việc cho người khác và theo dõi tiến độ dự án.' : '') + '<br>' : ''}
     <b>Đổi điện thoại:</b> báo quản lý xóa thiết bị cũ rồi đăng nhập trên máy mới.</div>
     <div class="acts"><button class="pri" id="hdOk">Đã hiểu</button></div>`, () => { $('hdOk').onclick = closeSheet; });
   $('bPw').onclick = () => sheet(`<h3 class="t">Đổi mật khẩu</h3>
@@ -1173,6 +1450,7 @@ function bindMe() {
 /* ---------------- Thông báo (chuông) ---------------- */
 function dsThongBao() {
   const out = [];
+  dsThongBaoCv().forEach(x => out.push(x));
   if (laQL() && soOtCho()) { const cho = (mgr.ot || []).filter(o => o.trangThai === 'Chờ duyệt'); out.push({ k: 'qlot|' + cho.map(o => o.id).join(','), t: `Có ${cho.length} đơn tăng ca chờ bạn xác nhận`, ic: 'shield', tab: 'ql' }); }
   if (!me) return out;
   (me.tangCa || []).forEach(o => { if (o.trangThai === 'Đã duyệt' || o.trangThai === 'Từ chối') out.push({ k: 'ot|' + o.id + '|' + o.trangThai, t: `Đơn tăng ca ${dm(o.ngay)} (${o.tu}–${o.den}) ${o.trangThai === 'Đã duyệt' ? 'đã được duyệt' : 'bị từ chối'}`, ic: 'clockp', tab: 'ot' }); });
@@ -1197,9 +1475,9 @@ function showThongBao() {
 /* ---------------- Khởi động ---------------- */
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') napCauHinh();   // đổi máy chủ (config.json) có hiệu lực khi mở lại app
-  if (document.visibilityState === 'visible' && store.get('fsc_app_token') && !$('nav').hidden) { startGps(true); taiTrangThai(false); taiMe(null); guiHangCho(); }
+  if (document.visibilityState === 'visible' && store.get('fsc_app_token') && !$('nav').hidden) { startGps(true); taiTrangThai(false); taiMe(null); guiHangCho(); if (coCV()) taiCv(); }
 });
-window.fscOnResume = () => { napCauHinh(); if (store.get('fsc_app_token') && !$('nav').hidden) { startGps(true); taiTrangThai(false); taiMe(null); if (laQL()) { taiMgrOt(); if (tab === 'ql' && mgr.seg === 'pres') taiMgrPres(); } } };
+window.fscOnResume = () => { napCauHinh(); if (store.get('fsc_app_token') && !$('nav').hidden) { startGps(true); taiTrangThai(false); taiMe(null); if (laQL()) { taiMgrOt(); if (tab === 'ql' && mgr.seg === 'pres') taiMgrPres(); } if (coCV()) taiCv(); } };
 // Link máy chủ đọc từ config.json (sửa 1 chỗ khi Apps Script đổi link triển khai); lỗi thì dùng link sẵn trong code.
 async function napCauHinh() {
   try {
