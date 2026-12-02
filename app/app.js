@@ -720,7 +720,10 @@ function hoSoHtml(ct) {
     <div class="tbl">${ct.hoSo.map(x => `<div class="r" style="background:none;padding:7px 2px;margin:0;border-bottom:1px solid #F1F3F7"><div class="l">${esc(x[0])}</div><div class="a">${money(x[1])}</div></div>`).join('')}
       <div class="r" style="margin-top:8px"><div class="l small">Cộng thu nhập theo hồ sơ:</div><div class="a">${money(ct.hoSoTong)}</div></div>
       ${ct.hoSoNld ? `<div class="r" style="background:none;padding:7px 2px;margin:0"><div class="l">NLĐ đóng BHXH, BHYT, BHTN (10,5%)</div><div class="a red">− ${money(ct.hoSoNld)}</div></div>` : ''}
-      <div class="r sum"><div class="l">Thực nhận tối đa / tháng:</div><div class="a" style="font-size:19px">${money(ct.hoSoNet)}</div></div></div></div>`;
+      <div class="r sum"><div class="l">Thực nhận tối đa / tháng:</div><div class="a" style="font-size:19px">${money(ct.hoSoNet)}</div></div>
+      ${(ct.hoSoCty || []).length ? `<div class="small b" style="margin:14px 2px 2px">Công ty đóng thêm cho bạn</div>
+      <div class="xs muted" style="margin:0 2px 6px">Không trừ vào lương, không cộng vào thực nhận</div>
+      ${ct.hoSoCty.map(x => `<div class="r" style="background:none;padding:7px 2px;margin:0;border-bottom:1px solid #F1F3F7"><div class="l">${esc(x[0])}</div><div class="a">${money(x[1])}</div></div>`).join('')}` : ''}</div></div>`;
 }
 
 function bangCongHtml(d) {
