@@ -750,7 +750,7 @@ function bangCongHtml(d) {
     const tinhGio = nghi && r && !(cong > 0) && ot > 0;
     const so = !r ? '–' : tinhGio ? num1(ot) + ' giờ' : cong == null ? '–' : num(cong) + ' công';
     const tt = r ? (tinhGio ? 'Tính tăng ca' : (r.trangThai || 'Hợp lệ').replace(/^(Chủ nhật|Ngày Lễ) – .*$/, 'Tính tăng ca')) : '';
-    const ok = r ? `<span class="chip ${tinhGio ? 'dark' : /Thiếu/.test(tt) ? 'amber' : ''}">${esc(tt)}</span>` : '<span class="chip amber">Chờ duyệt</span>';
+    const ok = r ? `<span class="chip ${tinhGio ? 'dark' : /Thiếu|báo QL|0 công|Nửa công/.test(tt) ? 'amber' : ''}">${esc(tt)}</span>` : '<span class="chip amber">Chờ duyệt</span>';
     const nhan = loai === 'LE' ? 'Ca ngày Lễ' : loai === 'CN' ? 'Ca Chủ Nhật' : 'Ca 1';
     const phu = loai === 'LE' ? 'Làm ngày Lễ – giờ làm tính tăng ca' : loai === 'CN' ? 'Làm ngày nghỉ tuần – giờ làm tính tăng ca' : 'Ca làm việc trong ngày';
     return `<div class="dayc ${nghi ? 'sun' : ''} ${r ? '' : 'pend'}"><div class="row"><div class="dblk ${nghi ? 'sun' : ''}"><span class="w">${thuN(n)}</span><span class="n">${n.slice(8)}</span></div>
