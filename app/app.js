@@ -529,7 +529,8 @@ function lichSuHtml() {
     if (homNay && !ra) { icon = 'in'; chip = '<span class="chip gray">Ca 1</span>'; right = `<span class="v">Hợp lệ ${I('checkc', 's')}</span>`; }
     else {
       if (r) {
-        if (ot > 0) { chip = '<span class="chip">Tăng ca OT</span>'; icon = 'clock'; sub2 = `+${num1(ot)}h OT`; }
+        if ((r.loaiNgay === 'CN' || r.loaiNgay === 'LE') && !(cong > 0) && ot > 0) { chip = `<span class="chip dark">${r.loaiNgay === 'LE' ? 'Ngày Lễ' : 'Chủ nhật'}</span>`; icon = 'clock'; sub2 = 'Tính tăng ca'; }
+        else if (ot > 0) { chip = '<span class="chip">Tăng ca OT</span>'; icon = 'clock'; sub2 = `+${num1(ot)}h OT`; }
         else if (cong === 0.5) { chip = '<span class="chip blue">Nửa công</span>'; icon = 'swap'; sub2 = '0.5 công'; }
         else if (cong >= 1) { chip = '<span class="chip">Đủ 1 công</span>'; sub2 = 'Chuẩn giờ'; }
         else { chip = `<span class="chip gray">${esc(r.trangThai)}</span>`; sub2 = num(cong) + ' công'; }
@@ -726,20 +727,40 @@ function hoSoHtml(ct) {
       ${ct.hoSoCty.map(x => `<div class="r" style="background:none;padding:7px 2px;margin:0;border-bottom:1px solid #F1F3F7"><div class="l">${esc(x[0])}</div><div class="a">${money(x[1])}</div></div>`).join('')}` : ''}</div></div>`;
 }
 
+// Tổng giờ từ giờ vào / ra dạng "HH:MM" hoặc "HH:MM (dd/mm)" (ra hôm sau) — như Báo cáo chấm công (#51)
+function tongGio(vao, ra) {
+  const m1 = /^(\d{1,2}):(\d{2})/.exec(String(vao || '')), m2 = /^(\d{1,2}):(\d{2})/.exec(String(ra || ''));
+  if (!m1 || !m2) return null;
+  let p = (+m2[1] * 60 + +m2[2]) - (+m1[1] * 60 + +m1[2]);
+  if (/\(\d{2}\/\d{2}\)/.test(String(ra)) || p < 0) p += 1440;
+  return p > 0 && p < 1440 ? Math.round(p / 6) / 10 : null;
+}
+
 function bangCongHtml(d) {
   const pct = Math.min(100, Math.round(d.cong / d.congChuan * 100)), phep = me.phep;
   const days = Object.keys(d.byDay).sort();
   const items = days.map(n => {
-    const { r, c } = d.byDay[n], sun = parseIso(n).getDay() === 0;
+    const { r, c } = d.byDay[n];
+    // Loại ngày do máy chủ gửi (CN / LE); bản cũ chưa có thì tự nhận Chủ nhật theo thứ (#51)
+    const loai = (r && r.loaiNgay) || (parseIso(n).getDay() === 0 ? 'CN' : ''), nghi = loai === 'CN' || loai === 'LE';
     const vao = (r && r.vao) || (c && c.vao) || '', ra = (r && r.ra) || (c && c.ra) || '';
     const ot = r ? Number(r.tangCa) || 0 : 0, cong = r ? Number(r.cong) : null;
-    const ok = r ? `<span class="chip">${esc(r.trangThai || 'Hợp lệ')}</span>` : '<span class="chip amber">Chờ duyệt</span>';
-    return `<div class="dayc ${sun ? 'sun' : ''} ${r ? '' : 'pend'}"><div class="row"><div class="dblk ${sun ? 'sun' : ''}"><span class="w">${thuN(n)}</span><span class="n">${n.slice(8)}</span></div>
-      <div class="sp"><div class="row" style="gap:8px"><b>${dmy(n)}</b><span class="chip ${sun ? 'dark' : 'line'}">${sun ? 'Ca Chủ Nhật' : 'Ca 1'}</span></div>
-      <div class="small muted">${sun ? 'Làm thêm ngày nghỉ tuần' : 'Ca làm việc trong ngày'}</div></div>
-      <div class="rt" style="text-align:right"><div class="b green">${cong == null ? '–' : num1(cong) + ' công'}</div>${ok}</div></div>
-      <div class="tm"><span>${I('in', 's')} ${esc(vao || '--:--')}</span><span>${I('out', 's')} ${esc(ra || '--:--')}</span>
-      ${ot ? `<span class="ot chip line">${I('clock', 's')} OT: ${num1(ot)}h</span>` : ''}</div></div>`;
+    const gio = r && r.gio != null ? Number(r.gio) : tongGio(vao, ra);
+    // Chủ nhật / Lễ: ghi số giờ (tính ở dòng tăng ca), ngày thường hợp lệ: 1 công
+    const tinhGio = nghi && r && !(cong > 0) && ot > 0;
+    const so = !r ? '–' : tinhGio ? num1(ot) + ' giờ' : cong == null ? '–' : num(cong) + ' công';
+    const tt = r ? (tinhGio ? 'Tính tăng ca' : (r.trangThai || 'Hợp lệ').replace(/^(Chủ nhật|Ngày Lễ) – .*$/, 'Tính tăng ca')) : '';
+    const ok = r ? `<span class="chip ${tinhGio ? 'dark' : /Thiếu/.test(tt) ? 'amber' : ''}">${esc(tt)}</span>` : '<span class="chip amber">Chờ duyệt</span>';
+    const nhan = loai === 'LE' ? 'Ca ngày Lễ' : loai === 'CN' ? 'Ca Chủ Nhật' : 'Ca 1';
+    const phu = loai === 'LE' ? 'Làm ngày Lễ – giờ làm tính tăng ca' : loai === 'CN' ? 'Làm ngày nghỉ tuần – giờ làm tính tăng ca' : 'Ca làm việc trong ngày';
+    return `<div class="dayc ${nghi ? 'sun' : ''} ${r ? '' : 'pend'}"><div class="row"><div class="dblk ${nghi ? 'sun' : ''}"><span class="w">${thuN(n)}</span><span class="n">${n.slice(8)}</span></div>
+      <div class="sp"><div class="row" style="gap:8px"><b>${dmy(n)}</b><span class="chip ${nghi ? 'dark' : 'line'}">${nhan}</span></div>
+      <div class="small muted">${phu}</div></div>
+      <div class="rt" style="text-align:right"><div class="b green" style="white-space:nowrap">${so}</div>${ok}</div></div>
+      <div class="tg"><div><span class="k">${I('in', 's')} Giờ vào</span><b>${esc(vao || '--:--')}</b></div>
+        <div><span class="k">${I('out', 's')} Giờ ra</span><b>${esc(String(ra || '--:--').replace(/\s*\(\d{2}\/\d{2}\)/, ''))}</b>${/\((\d{2}\/\d{2})\)/.test(ra) ? `<span class="xs muted">hôm sau ${esc(/\((\d{2}\/\d{2})\)/.exec(ra)[1])}</span>` : ''}</div>
+        <div><span class="k">${I('clock', 's')} Tổng giờ</span><b class="${gio == null ? 'muted' : ''}">${gio == null ? '--' : num1(gio) + 'h'}</b></div></div>
+      ${ot && !tinhGio ? `<div class="otl">${I('clockp', 's')} Tăng ca ${num1(ot)} giờ</div>` : ''}</div>`;
   }).reverse().join('');
   const ct = me.chiTiet && Array.isArray(me.chiTiet.hoSo) ? me.chiTiet : null;
   return `<div class="card"><div class="stats2"><div><div class="lbl" style="font-size:11.5px">Tiến độ kỳ công</div><div style="font-size:20px" class="b">${num(d.cong)} <span class="small muted">/ ${d.congChuan} ngày chuẩn</span></div></div>
