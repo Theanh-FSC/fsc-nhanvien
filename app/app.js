@@ -55,7 +55,8 @@ const P = {
   phone: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/>',
   book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15zM20 17v5H6.5"/>',
   sigtap: '<path d="M9 11V5a2 2 0 0 1 4 0v5M13 10V8a2 2 0 0 1 4 0v3M17 11a2 2 0 0 1 4 0v3a8 8 0 0 1-8 8h-1a7 7 0 0 1-6-3.4L3.3 15a1.9 1.9 0 0 1 3.2-2L9 16"/>',
-  box: '<path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/>'
+  box: '<path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/>',
+  cam: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'
 };
 const I = (n, cls) => `<svg class="i ${cls || ''}" viewBox="0 0 24 24">${P[n] || ''}</svg>`;
 
@@ -97,6 +98,83 @@ function khoangCach(lat1, lng1, lat2, lng2) {
   const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * t) * Math.cos(lat2 * t) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(a));
 }
+/* ---------------- Hình đại diện (fsc-web#59) ---------------- */
+// 12 hình mẫu vẽ bằng SVG: nhân viên kho (mũ bảo hộ, áo phản quang), kho lạnh (mũ len), văn phòng
+const AVA_MAU = {
+  p1: ['#E3F1EA', '#F2C7A5', '#1F6B4F', 'short', '#2B2B2B'], p2: ['#FDEBD8', '#E9B48F', '#F08A24', 'hat', '#F5C518', 1],
+  p3: ['#E5EEF9', '#F2C7A5', '#2C5D9E', 'beanie', '#D9534F'], p4: ['#F7E6EE', '#F5D0B5', '#B5476B', 'long', '#3B2A20'],
+  p5: ['#EEF0F3', '#C98E6B', '#39424E', 'short', '#1A1A1A'], p6: ['#FFF4D6', '#F2C7A5', '#1F6B4F', 'hat', '#FFFFFF', 1],
+  p7: ['#E8F6F6', '#E9B48F', '#1C8C8C', 'long', '#5A3825'], p8: ['#EDE9F7', '#F5D0B5', '#5B4BA0', 'beanie', '#5B4BA0'],
+  p9: ['#E3F1EA', '#C98E6B', '#F08A24', 'hat', '#F08A24', 1], p10: ['#FDEBD8', '#F2C7A5', '#8A5A2B', 'short', '#6B4226'],
+  p11: ['#E5EEF9', '#E9B48F', '#1D3557', 'long', '#1A1A1A'], p12: ['#F1F1F1', '#F5D0B5', '#2B9348', 'beanie', '#2B9348'],
+};
+function avaSvg(id) {
+  const m = AVA_MAU[id]; if (!m) return '';
+  const [bg, da, ao, toc, mau, vest] = m;
+  const hair = {
+    short: `<path d="M20 27C20 16 26 13 32 13C39 13 44 17 44 27C41 21 36 20 32 20C27 20 23 22 20 27Z" fill="${mau}"/>`,
+    long: `<path d="M19 28C18 37 20 43 24 45L24 29ZM45 28C46 37 44 43 40 45L40 29Z" fill="${mau}"/><path d="M20 27C20 16 26 13 32 13C39 13 44 17 44 27C41 21 36 20 32 20C27 20 23 22 20 27Z" fill="${mau}"/>`,
+    hat: `<path d="M18 25C18 14 25 10 32 10C39 10 46 14 46 25Z" fill="${mau}" stroke="rgba(0,0,0,.12)"/><rect x="15" y="23" width="34" height="4.5" rx="2.2" fill="${mau}" stroke="rgba(0,0,0,.12)"/><rect x="30.5" y="11" width="3" height="12" rx="1.5" fill="rgba(0,0,0,.1)"/>`,
+    beanie: `<path d="M19 25C19 14 25 11 32 11C39 11 45 14 45 25Z" fill="${mau}"/><rect x="18" y="21.5" width="28" height="5.5" rx="2.7" fill="${mau}" stroke="rgba(255,255,255,.5)"/><circle cx="32" cy="9.5" r="3.2" fill="${mau}" stroke="rgba(255,255,255,.6)"/>`,
+  }[toc];
+  const ve = vest ? '<path d="M17 52L47 52M15 58L49 58" stroke="#E9F27A" stroke-width="2.6" stroke-linecap="round"/>' : '';
+  return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="${bg}"/>
+    <path d="M10 64C12 48 22 44 32 44C42 44 52 48 54 64Z" fill="${ao}"/>${ve}<rect x="28" y="35" width="8" height="10" rx="3" fill="${da}"/>
+    <circle cx="32" cy="28" r="12" fill="${da}"/>${hair}<circle cx="27.6" cy="29.5" r="1.4" fill="#2B2B2B"/><circle cx="36.4" cy="29.5" r="1.4" fill="#2B2B2B"/>
+    <path d="M28.3 34Q32 36.8 35.7 34" stroke="#2B2B2B" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>`;
+}
+function avaLuu() { try { return JSON.parse(store.get('fsc_app_ava') || 'null') || {}; } catch (e) { return {}; } }
+/** Nội dung ô tròn đại diện: ảnh đã chọn, hình mẫu, hoặc mặc định (biểu tượng / chữ viết tắt) */
+function avaInner(macDinh) {
+  const a = avaLuu();
+  if (a.kind === 'image' && a.data) return `<img src="${esc(a.data)}" alt="">`;
+  if (a.kind === 'preset' && AVA_MAU[a.preset]) return avaSvg(a.preset);
+  return macDinh;
+}
+async function dongBoAva(ver) {
+  const a = avaLuu();
+  if (Number(a.ver || 0) === Number(ver || 0)) return;
+  try { const r = await api('avatar'); store.set('fsc_app_ava', JSON.stringify(r.avatar || {})); render(); } catch (e) { /* để lần sau */ }
+}
+/** Cắt vuông giữa ảnh, thu về 256 px, JPEG ~85% (≈ 20–40 KB) */
+function nenAnh(file) {
+  return new Promise((ok, loi) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const c = Math.min(img.naturalWidth, img.naturalHeight), n = 256, cv = document.createElement('canvas');
+      cv.width = n; cv.height = n;
+      cv.getContext('2d').drawImage(img, (img.naturalWidth - c) / 2, (img.naturalHeight - c) / 2, c, c, 0, 0, n, n);
+      URL.revokeObjectURL(url);
+      ok(cv.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); loi(new Error('Không đọc được ảnh này. Chọn ảnh khác.')); };
+    img.src = url;
+  });
+}
+function chonAva() {
+  const a = avaLuu();
+  sheet(`<h3 class="t">Hình đại diện</h3>
+    <div class="avp-now"><div class="ava xl">${avaInner(esc(initials(store.get('fsc_app_name')).toUpperCase()))}</div></div>
+    <label class="btn pri avp-up">${I('cam')} Chọn ảnh từ điện thoại<input type="file" id="avFile" accept="image/*" hidden></label>
+    <div class="fl" style="margin-top:14px">Hoặc chọn hình có sẵn</div>
+    <div class="avp-grid">${Object.keys(AVA_MAU).map(k => `<button class="avp ${a.kind === 'preset' && a.preset === k ? 'on' : ''}" data-av="${k}" aria-label="Hình mẫu ${k.slice(1)}">${avaSvg(k)}</button>`).join('')}</div>
+    <div class="err" id="avErr"></div>
+    <div class="acts">${a.ver ? '<button id="avRm">Gỡ hình</button>' : ''}<button id="avNo">Đóng</button></div>`, () => {
+    const luu = async (body) => {
+      $('avErr').textContent = 'Đang lưu…';
+      try { const r = await api('setAvatar', body); store.set('fsc_app_ava', JSON.stringify(r.avatar || {})); closeSheet(); render(); toast(body.remove ? 'Đã gỡ hình đại diện' : 'Đã đổi hình đại diện'); }
+      catch (e) { if (!authFail(e)) $('avErr').textContent = e.message; }
+    };
+    $('avNo').onclick = closeSheet;
+    if ($('avRm')) $('avRm').onclick = () => luu({ remove: true });
+    document.querySelectorAll('[data-av]').forEach(b => b.onclick = () => luu({ preset: b.dataset.av }));
+    $('avFile').onchange = async e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      try { luu({ data: await nenAnh(f) }); } catch (er) { $('avErr').textContent = er.message; }
+    };
+  });
+}
+
 function initials(name) { const w = String(name || '').trim().split(/\s+/); return ((w[w.length - 2] || '')[0] || '') + ((w[w.length - 1] || '')[0] || ''); }
 
 /* ---------------- Thiết bị, máy chủ ---------------- */
@@ -295,7 +373,7 @@ function saveProfile(p) {
     if (truoc !== laQL()) { dungNav(); if (laQL()) taiMgrOt(); }
   }
 }
-function dangXuat(msg) { store.set('fsc_app_token', ''); store.set('fsc_app_ql', ''); me = null; st.ok = false; mgr.ot = null; mgr.pres = null; clearInterval(presTimer); showLogin(msg); }
+function dangXuat(msg) { store.set('fsc_app_token', ''); store.set('fsc_app_ava', ''); store.set('fsc_app_ql', ''); me = null; st.ok = false; mgr.ot = null; mgr.pres = null; clearInterval(presTimer); showLogin(msg); }
 function authFail(e) { if (e.code === 'auth' || e.code === 'device') { dangXuat(e.message); return true; } return false; }
 
 /* ---------------- Khung chính ---------------- */
@@ -333,7 +411,7 @@ function chonTab(t) {
 function hdrHtml() {
   const team = store.get('fsc_app_team'), kho = st.diem[0] ? (st.diem[0].kho || st.diem[0].ma) : '';
   const sub = [team, kho].filter(Boolean).join(' • ') || 'Nhân viên FSC';
-  return `<header class="hdr"><div class="wrap"><div class="ava">${I('user')}</div>
+  return `<header class="hdr"><div class="wrap"><button class="ava" id="bAva" aria-label="Đổi hình đại diện">${avaInner(I('user'))}</button>
     <div class="sp"><div class="row" style="gap:8px"><span class="nm">${esc(store.get('fsc_app_name'))}</span><span class="chip">${esc(store.get('fsc_app_code'))}</span></div>
     <div class="sub">${esc(sub)}</div></div>
     <button class="bell" id="bBell" aria-label="Thông báo">${I('bell', 'l')}${thongBaoMoi().length ? '<span class="dot"></span>' : ''}</button></div></header>`;
@@ -349,6 +427,7 @@ function render() {
   if (tab === 'me' && !me) body = meHtml();
   $('app').innerHTML = hdrHtml() + `<div class="page wrap">${body}</div>`;
   $('bBell').onclick = showThongBao;
+  $('bAva').onclick = chonAva;
   const nb = document.querySelector('#nav button[data-tab=ql]');
   if (nb) { const c = soOtCho(), el = nb.querySelector('.nbadge'); if (c && !el) nb.insertAdjacentHTML('beforeend', `<b class="nbadge">${c}</b>`); else if (el) { if (c) el.textContent = c; else el.remove(); } }
   if ($('bRetry')) $('bRetry').onclick = () => taiMe(null);
@@ -382,6 +461,7 @@ async function taiMe(ky) {
     const r = await api('me', { ky: k });
     me = r; meKy = r.ky;
     if (r.profile) saveProfile(r.profile);
+    if (r.avatarVer != null) dongBoAva(r.avatarVer);
   } catch (e) {
     dangTaiMe = false;
     if (authFail(e)) return;
@@ -1150,7 +1230,7 @@ function meHtml() {
   const join = (me && me.profile && me.profile.joinDate) || store.get('fsc_app_join');
   const ph = (me && me.phanHoi) || [];
   const row = (ic, k, v) => `<div class="li"><span class="tile lav" style="width:36px;height:36px;border-radius:10px">${I(ic, 's')}</span><span class="sp muted">${k}</span><b style="text-align:right">${v}</b></div>`;
-  return `<div class="card" style="text-align:center;padding-top:22px"><div class="ava lg" style="margin:0 auto 10px">${esc(initials(store.get('fsc_app_name')).toUpperCase())}</div>
+  return `<div class="card" style="text-align:center;padding-top:22px"><button class="ava lg avp-me" id="bAvaMe" aria-label="Đổi hình đại diện">${avaInner(esc(initials(store.get('fsc_app_name')).toUpperCase()))}<span class="avp-cam">${I('cam', 's')}</span></button><div><button class="lnk" id="bAvaMe2">Đổi hình đại diện</button></div>
       <div class="b" style="font-size:20px">${esc(store.get('fsc_app_name'))}</div>
       <div class="row" style="justify-content:center;margin-top:6px"><span class="chip">${esc(store.get('fsc_app_code'))}</span>${store.get('fsc_app_team') ? `<span class="chip gray">${esc(store.get('fsc_app_team'))}</span>` : ''}</div></div>
     <div class="card" style="padding-top:6px;padding-bottom:6px">
@@ -1167,6 +1247,7 @@ function meHtml() {
     <button class="btn danger" id="bLogout">${I('out')} Đăng xuất</button>`;
 }
 function bindMe() {
+  $('bAvaMe').onclick = chonAva; $('bAvaMe2').onclick = chonAva;
   $('bLogout').onclick = async () => { if (await dialog('', 'Đăng xuất khỏi điện thoại này?', 'Đăng xuất', 'Hủy')) dangXuat(); };
   document.querySelectorAll('[data-fb]').forEach(b => b.onclick = () => khieuNai(b.dataset.fb));
   $('bHd').onclick = () => sheet(`<h3 class="t">Hướng dẫn sử dụng</h3><div class="small" style="line-height:1.7;margin-top:8px">

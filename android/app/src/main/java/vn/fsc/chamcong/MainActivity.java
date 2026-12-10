@@ -25,6 +25,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -62,6 +63,8 @@ public class MainActivity extends Activity implements LocationListener {
     private volatile Location best;
     private volatile boolean dangNghe;
     private volatile boolean daHoiQuyen;
+    private ValueCallback<Uri[]> chonFile;
+    private static final int MA_CHON_ANH = 4207;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -84,7 +87,24 @@ public class MainActivity extends Activity implements LocationListener {
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setUserAgentString(s.getUserAgentString() + " FSCChamCong/" + phienBan());
         web.addJavascriptInterface(new Bridge(), "FSCNative");
-        web.setWebChromeClient(new WebChromeClient());
+        // Cho <input type="file"> trong app mở thư viện ảnh / máy ảnh (chọn hình đại diện, fsc-web#59)
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (chonFile != null) chonFile.onReceiveValue(null);
+                chonFile = cb;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("image/*");
+                try {
+                    startActivityForResult(Intent.createChooser(i, "Chọn ảnh"), MA_CHON_ANH);
+                } catch (Exception e) {
+                    chonFile = null;
+                    return false;
+                }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
@@ -108,6 +128,14 @@ public class MainActivity extends Activity implements LocationListener {
         setContentView(root);
         web.loadUrl(APP_URL);
         batViTri(true);
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != MA_CHON_ANH || chonFile == null) return;
+        chonFile.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+        chonFile = null;
     }
 
     @Override
